@@ -3,3 +3,4 @@ __pycache__/
 state.json
 theme.json
 .DS_Store
+reports/
