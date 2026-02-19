@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Webcam Tester</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #1a1a1a;
+    color: #fff;
+    font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    padding: 30px 20px;
+  }
+
+  h1 {
+    font-size: 22px;
+    font-weight: 600;
+    margin-bottom: 20px;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 860px;
+  }
+
+  .video-wrapper {
+    position: relative;
+    background: #000;
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.5);
+    margin-bottom: 16px;
+    aspect-ratio: 16/9;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  video {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+
+  video.mirrored {
+    transform: scaleX(-1);
+  }
+
+  .placeholder {
+    color: #555;
+    font-size: 16px;
+    text-align: center;
+    padding: 20px;
+  }
+
+  .placeholder .icon {
+    font-size: 48px;
+    margin-bottom: 12px;
+    display: block;
+  }
+
+  .error-message {
+    background: #3a1a1a;
+    border: 1px solid #662222;
+    border-radius: 10px;
+    padding: 16px 20px;
+    margin-bottom: 16px;
+    color: #ff6b6b;
+    font-size: 14px;
+    line-height: 1.5;
+    display: none;
+  }
+
+  .error-message strong {
+    display: block;
+    margin-bottom: 4px;
+    color: #ff8888;
+  }
+
+  .panel {
+    background: #2a2a2a;
+    border-radius: 14px;
+    padding: 16px 20px;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.5);
+    margin-bottom: 16px;
+  }
+
+  .panel-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #888;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 12px;
+  }
+
+  .info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+  }
+
+  .info-item {
+    background: #333;
+    border-radius: 8px;
+    padding: 10px 14px;
+  }
+
+  .info-label {
+    font-size: 11px;
+    color: #888;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    margin-bottom: 4px;
+  }
+
+  .info-value {
+    font-size: 15px;
+    font-weight: 500;
+    color: #fff;
+    word-break: break-word;
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+
+  select, button {
+    background: #444;
+    color: #fff;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  select:hover, button:hover {
+    background: #555;
+  }
+
+  select {
+    max-width: 260px;
+    min-width: 140px;
+  }
+
+  button.active {
+    background: #2563eb;
+  }
+
+  button.active:hover {
+    background: #3b82f6;
+  }
+
+  button.primary {
+    background: #2563eb;
+  }
+
+  button.primary:hover {
+    background: #3b82f6;
+  }
+
+  button.screenshot {
+    background: #16a34a;
+  }
+
+  button.screenshot:hover {
+    background: #22c55e;
+  }
+
+  .controls-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .control-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .control-group label {
+    font-size: 12px;
+    color: #aaa;
+    white-space: nowrap;
+  }
+
+  canvas { display: none; }
+</style>
+</head>
+<body>
+
+<h1>Webcam Tester</h1>
+
+<div class="container">
+  <div class="error-message" id="errorMsg"></div>
+
+  <div class="video-wrapper">
+    <video id="videoEl" autoplay playsinline></video>
+    <div class="placeholder" id="placeholder">
+      <span class="icon">&#127909;</span>
+      Click <strong>Start Camera</strong> to begin
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Camera Information</div>
+    <div class="info-grid">
+      <div class="info-item">
+        <div class="info-label">Camera</div>
+        <div class="info-value" id="infoName">--</div>
+      </div>
+      <div class="info-item">
+        <div class="info-label">Resolution</div>
+        <div class="info-value" id="infoRes">--</div>
+      </div>
+      <div class="info-item">
+        <div class="info-label">Frame Rate</div>
+        <div class="info-value" id="infoFps">--</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Controls</div>
+    <div class="controls-row" style="margin-bottom: 10px;">
+      <div class="control-group">
+        <label>Camera:</label>
+        <select id="cameraSelect" disabled>
+          <option value="">No cameras found</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <label>Resolution:</label>
+        <select id="resSelect">
+          <option value="default">Default</option>
+          <option value="720">720p (1280x720)</option>
+          <option value="1080" selected>1080p (1920x1080)</option>
+          <option value="4k">4K (3840x2160)</option>
+        </select>
+      </div>
+    </div>
+    <div class="controls-row">
+      <button id="startBtn" class="primary">Start Camera</button>
+      <button id="mirrorBtn">Mirror: Off</button>
+      <button id="screenshotBtn" class="screenshot" disabled>Screenshot</button>
+    </div>
+  </div>
+</div>
+
+<canvas id="screenshotCanvas"></canvas>
+
+<script>
+(function() {
+  const videoEl = document.getElementById('videoEl');
+  const placeholder = document.getElementById('placeholder');
+  const errorMsg = document.getElementById('errorMsg');
+  const cameraSelect = document.getElementById('cameraSelect');
+  const resSelect = document.getElementById('resSelect');
+  const startBtn = document.getElementById('startBtn');
+  const mirrorBtn = document.getElementById('mirrorBtn');
+  const screenshotBtn = document.getElementById('screenshotBtn');
+  const canvas = document.getElementById('screenshotCanvas');
+
+  const infoName = document.getElementById('infoName');
+  const infoRes = document.getElementById('infoRes');
+  const infoFps = document.getElementById('infoFps');
+
+  let currentStream = null;
+  let isMirrored = false;
+
+  function showError(msg) {
+    errorMsg.innerHTML = msg;
+    errorMsg.style.display = 'block';
+  }
+
+  function hideError() {
+    errorMsg.style.display = 'none';
+  }
+
+  function getResolutionConstraints(res) {
+    switch (res) {
+      case '720':
+        return { width: { ideal: 1280 }, height: { ideal: 720 } };
+      case '1080':
+        return { width: { ideal: 1920 }, height: { ideal: 1080 } };
+      case '4k':
+        return { width: { ideal: 3840 }, height: { ideal: 2160 } };
+      default:
+        return {};
+    }
+  }
+
+  async function enumerateDevices() {
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const videoDevices = devices.filter(d => d.kind === 'videoinput');
+
+      cameraSelect.innerHTML = '';
+      if (videoDevices.length === 0) {
+        cameraSelect.innerHTML = '<option value="">No cameras found</option>';
+        cameraSelect.disabled = true;
+        return;
+      }
+
+      videoDevices.forEach((device, i) => {
+        const opt = document.createElement('option');
+        opt.value = device.deviceId;
+        opt.textContent = device.label || ('Camera ' + (i + 1));
+        cameraSelect.appendChild(opt);
+      });
+
+      cameraSelect.disabled = false;
+    } catch (e) {
+      console.error('Failed to enumerate devices:', e);
+    }
+  }
+
+  function stopCurrentStream() {
+    if (currentStream) {
+      currentStream.getTracks().forEach(t => t.stop());
+      currentStream = null;
+    }
+    videoEl.srcObject = null;
+  }
+
+  function updateInfo() {
+    if (!currentStream) {
+      infoName.textContent = '--';
+      infoRes.textContent = '--';
+      infoFps.textContent = '--';
+      return;
+    }
+
+    const track = currentStream.getVideoTracks()[0];
+    if (!track) return;
+
+    infoName.textContent = track.label || 'Unknown';
+
+    const settings = track.getSettings();
+    if (settings.width && settings.height) {
+      infoRes.textContent = settings.width + ' x ' + settings.height;
+    } else {
+      infoRes.textContent = 'Unknown';
+    }
+
+    if (settings.frameRate) {
+      infoFps.textContent = Math.round(settings.frameRate) + ' fps';
+    } else {
+      infoFps.textContent = 'Unknown';
+    }
+  }
+
+  async function startCamera(deviceId) {
+    hideError();
+    stopCurrentStream();
+
+    const resConstraints = getResolutionConstraints(resSelect.value);
+    const videoConstraints = Object.assign({}, resConstraints);
+
+    if (deviceId) {
+      videoConstraints.deviceId = { exact: deviceId };
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints });
+      currentStream = stream;
+      videoEl.srcObject = stream;
+      placeholder.style.display = 'none';
+      screenshotBtn.disabled = false;
+
+      startBtn.textContent = 'Restart Camera';
+
+      // Wait a brief moment for track settings to populate
+      setTimeout(() => {
+        updateInfo();
+        enumerateDevices();
+      }, 500);
+
+    } catch (err) {
+      placeholder.style.display = 'flex';
+      screenshotBtn.disabled = true;
+
+      if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+        showError(
+          '<strong>Camera Permission Denied</strong>' +
+          'Camera access was denied. To use this tool:<br>' +
+          '1. Click the camera icon in the browser address bar<br>' +
+          '2. Select "Allow" for camera access<br>' +
+          '3. Reload this page and try again'
+        );
+      } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+        showError(
+          '<strong>No Camera Found</strong>' +
+          'No camera device was detected. Please connect a camera and try again.'
+        );
+      } else if (err.name === 'NotReadableError' || err.name === 'TrackStartError') {
+        showError(
+          '<strong>Camera In Use</strong>' +
+          'The camera may be in use by another application. Close other apps using the camera and try again.'
+        );
+      } else if (err.name === 'OverconstrainedError') {
+        showError(
+          '<strong>Resolution Not Supported</strong>' +
+          'The selected resolution is not supported by this camera. Try a different resolution setting.'
+        );
+      } else {
+        showError(
+          '<strong>Camera Error</strong>' +
+          'An unexpected error occurred: ' + err.message
+        );
+      }
+
+      infoName.textContent = '--';
+      infoRes.textContent = '--';
+      infoFps.textContent = '--';
+    }
+  }
+
+  startBtn.addEventListener('click', function() {
+    const selectedId = cameraSelect.value;
+    startCamera(selectedId || undefined);
+  });
+
+  cameraSelect.addEventListener('change', function() {
+    if (currentStream) {
+      startCamera(this.value);
+    }
+  });
+
+  resSelect.addEventListener('change', function() {
+    if (currentStream) {
+      const selectedId = cameraSelect.value;
+      startCamera(selectedId || undefined);
+    }
+  });
+
+  mirrorBtn.addEventListener('click', function() {
+    isMirrored = !isMirrored;
+    videoEl.classList.toggle('mirrored', isMirrored);
+    mirrorBtn.textContent = 'Mirror: ' + (isMirrored ? 'On' : 'Off');
+    if (isMirrored) {
+      mirrorBtn.classList.add('active');
+    } else {
+      mirrorBtn.classList.remove('active');
+    }
+  });
+
+  screenshotBtn.addEventListener('click', function() {
+    if (!currentStream) return;
+
+    const track = currentStream.getVideoTracks()[0];
+    const settings = track.getSettings();
+    const w = settings.width || videoEl.videoWidth;
+    const h = settings.height || videoEl.videoHeight;
+
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+
+    if (isMirrored) {
+      ctx.translate(w, 0);
+      ctx.scale(-1, 1);
+    }
+
+    ctx.drawImage(videoEl, 0, 0, w, h);
+
+    canvas.toBlob(function(blob) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+      a.download = 'webcam-screenshot-' + timestamp + '.png';
+      a.href = url;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }, 'image/png');
+  });
+
+  // Listen for device changes (camera plugged/unplugged)
+  if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+    navigator.mediaDevices.addEventListener('devicechange', enumerateDevices);
+  }
+
+  // Initial device enumeration (labels may be empty until permission is granted)
+  enumerateDevices();
+})();
+</script>
+</body>
+</html>

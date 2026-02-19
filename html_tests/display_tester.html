@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Display Tester – MacBook Pro</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #1a1a1a;
+    color: #fff;
+    font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  h1 {
+    font-size: 22px;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+
+  .landing {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    max-width: 600px;
+    text-align: center;
+  }
+
+  .subtitle {
+    color: #888;
+    font-size: 14px;
+    margin-top: 6px;
+    margin-bottom: 28px;
+  }
+
+  .instructions {
+    background: #2a2a2a;
+    border-radius: 14px;
+    padding: 28px 32px;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.5);
+    width: 100%;
+    margin-bottom: 28px;
+  }
+
+  .instructions h2 {
+    font-size: 15px;
+    font-weight: 600;
+    color: #ccc;
+    margin-bottom: 16px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .instructions ul {
+    list-style: none;
+    text-align: left;
+  }
+
+  .instructions li {
+    font-size: 14px;
+    color: #aaa;
+    padding: 6px 0;
+    line-height: 1.5;
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+
+  .instructions li::before {
+    content: "";
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #555;
+    flex-shrink: 0;
+    position: relative;
+    top: -1px;
+  }
+
+  .kbd {
+    display: inline-block;
+    background: #3a3a3a;
+    border: 1px solid #555;
+    border-radius: 4px;
+    padding: 1px 7px;
+    font-size: 12px;
+    font-family: -apple-system, "Helvetica Neue", monospace;
+    color: #ddd;
+    line-height: 1.6;
+    white-space: nowrap;
+  }
+
+  .mode-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 24px;
+    margin-top: 12px;
+  }
+
+  .mode-list .mode-item {
+    font-size: 13px;
+    color: #888;
+    padding: 3px 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .mode-item .swatch {
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    border: 1px solid #444;
+    flex-shrink: 0;
+  }
+
+  #startBtn {
+    background: #2ecc71;
+    color: #fff;
+    border: none;
+    padding: 12px 36px;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.1s;
+    letter-spacing: 0.3px;
+  }
+  #startBtn:hover { background: #27ae60; }
+  #startBtn:active { transform: scale(0.97); }
+
+  .notes {
+    color: #555;
+    font-size: 12px;
+    margin-top: 20px;
+    max-width: 500px;
+    text-align: center;
+    line-height: 1.6;
+  }
+  .notes b { color: #777; }
+
+  /* Fullscreen test canvas */
+  #testCanvas {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: 9999;
+    cursor: none;
+  }
+
+  #overlay {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10000;
+    background: rgba(0, 0, 0, 0.65);
+    color: #fff;
+    padding: 8px 20px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.3px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    white-space: nowrap;
+    display: none;
+  }
+
+  #overlay.visible {
+    opacity: 1;
+  }
+</style>
+</head>
+<body>
+
+<div class="landing" id="landing">
+  <h1>Display Tester</h1>
+  <div class="subtitle">Dead pixel and color uniformity test</div>
+
+  <div class="instructions">
+    <h2>How to Use</h2>
+    <ul>
+      <li>Click <b>Start Test</b> to enter fullscreen mode</li>
+      <li>Press <span class="kbd">Space</span> or <span class="kbd">&rarr;</span> to cycle to the next test mode</li>
+      <li>Press <span class="kbd">&larr;</span> to go back to the previous mode</li>
+      <li>Press <span class="kbd">Esc</span> to exit and return to this page</li>
+      <li>Move the mouse to briefly reveal the current mode indicator</li>
+    </ul>
+
+    <h2 style="margin-top: 20px;">Test Modes</h2>
+    <div class="mode-list">
+      <div class="mode-item"><span class="swatch" style="background:#ff0000"></span> Solid Red</div>
+      <div class="mode-item"><span class="swatch" style="background:#00ff00"></span> Solid Green</div>
+      <div class="mode-item"><span class="swatch" style="background:#0000ff"></span> Solid Blue</div>
+      <div class="mode-item"><span class="swatch" style="background:#ffffff"></span> Solid White</div>
+      <div class="mode-item"><span class="swatch" style="background:#000000"></span> Solid Black</div>
+      <div class="mode-item"><span class="swatch" style="background:#808080"></span> 50% Gray</div>
+      <div class="mode-item"><span class="swatch" style="background:linear-gradient(to right,red,yellow,lime,cyan,blue,magenta,red); border:none;"></span> H-Gradient</div>
+      <div class="mode-item"><span class="swatch" style="background:linear-gradient(to bottom,red,yellow,lime,cyan,blue,magenta,red); border:none;"></span> V-Gradient</div>
+      <div class="mode-item"><span class="swatch" style="background:linear-gradient(to right,#000,#fff); border:none;"></span> Grayscale Ramp</div>
+      <div class="mode-item"><span class="swatch" style="background:repeating-conic-gradient(#000 0% 25%, #fff 0% 50%) 0 0/2px 2px; border:none;"></span> Checkerboard</div>
+    </div>
+  </div>
+
+  <button id="startBtn">Start Test</button>
+
+  <div class="notes">
+    Look for stuck or dead pixels as solid-color screens fill your display.<br>
+    Use the gradient and checkerboard modes to check for <b>uniformity</b> and <b>sharpness</b>.
+  </div>
+</div>
+
+<div id="testCanvas"></div>
+<div id="overlay"></div>
+
+<script>
+// ── Test Modes ────────────────────────────────────────────────
+const MODES = [
+  {
+    name: "Solid Red",
+    apply(el) { el.style.background = "#ff0000"; }
+  },
+  {
+    name: "Solid Green",
+    apply(el) { el.style.background = "#00ff00"; }
+  },
+  {
+    name: "Solid Blue",
+    apply(el) { el.style.background = "#0000ff"; }
+  },
+  {
+    name: "Solid White",
+    apply(el) { el.style.background = "#ffffff"; }
+  },
+  {
+    name: "Solid Black",
+    apply(el) { el.style.background = "#000000"; }
+  },
+  {
+    name: "50% Gray",
+    apply(el) { el.style.background = "#808080"; }
+  },
+  {
+    name: "Horizontal Gradient",
+    apply(el) {
+      el.style.background = "linear-gradient(to right, hsl(0,100%,50%), hsl(60,100%,50%), hsl(120,100%,50%), hsl(180,100%,50%), hsl(240,100%,50%), hsl(300,100%,50%), hsl(360,100%,50%))";
+    }
+  },
+  {
+    name: "Vertical Gradient",
+    apply(el) {
+      el.style.background = "linear-gradient(to bottom, hsl(0,100%,50%), hsl(60,100%,50%), hsl(120,100%,50%), hsl(180,100%,50%), hsl(240,100%,50%), hsl(300,100%,50%), hsl(360,100%,50%))";
+    }
+  },
+  {
+    name: "Grayscale Ramp",
+    apply(el) {
+      el.style.background = "linear-gradient(to right, #000000, #ffffff)";
+    }
+  },
+  {
+    name: "Checkerboard",
+    apply(el) {
+      el.style.background = "repeating-conic-gradient(#000 0% 25%, #fff 0% 50%) 0 0 / 2px 2px";
+    }
+  }
+];
+
+// ── State ─────────────────────────────────────────────────────
+let currentMode = 0;
+let isActive = false;
+let overlayTimeout = null;
+
+const canvas = document.getElementById("testCanvas");
+const overlay = document.getElementById("overlay");
+const landing = document.getElementById("landing");
+const startBtn = document.getElementById("startBtn");
+
+// ── Overlay Visibility ────────────────────────────────────────
+function showOverlay() {
+  overlay.style.display = "block";
+  // Force reflow so transition works
+  void overlay.offsetWidth;
+  overlay.classList.add("visible");
+
+  clearTimeout(overlayTimeout);
+  overlayTimeout = setTimeout(() => {
+    overlay.classList.remove("visible");
+  }, 2000);
+}
+
+function updateOverlay() {
+  overlay.textContent = `${currentMode + 1}/${MODES.length}: ${MODES[currentMode].name}`;
+  showOverlay();
+}
+
+// ── Apply Mode ────────────────────────────────────────────────
+function applyMode(index) {
+  currentMode = index;
+  canvas.style.background = "none";
+  MODES[currentMode].apply(canvas);
+  updateOverlay();
+}
+
+// ── Enter Test ────────────────────────────────────────────────
+function enterTest() {
+  isActive = true;
+  currentMode = 0;
+  landing.style.display = "none";
+  canvas.style.display = "block";
+  overlay.style.display = "block";
+  applyMode(0);
+
+  const el = document.documentElement;
+  if (el.requestFullscreen) {
+    el.requestFullscreen().catch(() => {});
+  } else if (el.webkitRequestFullscreen) {
+    el.webkitRequestFullscreen();
+  }
+}
+
+// ── Exit Test ─────────────────────────────────────────────────
+function exitTest() {
+  isActive = false;
+  canvas.style.display = "none";
+  overlay.style.display = "none";
+  overlay.classList.remove("visible");
+  clearTimeout(overlayTimeout);
+  landing.style.display = "flex";
+
+  if (document.fullscreenElement || document.webkitFullscreenElement) {
+    if (document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    } else if (document.webkitExitFullscreen) {
+      document.webkitExitFullscreen();
+    }
+  }
+}
+
+// ── Navigation ────────────────────────────────────────────────
+function nextMode() {
+  applyMode((currentMode + 1) % MODES.length);
+}
+
+function prevMode() {
+  applyMode((currentMode - 1 + MODES.length) % MODES.length);
+}
+
+// ── Event Listeners ───────────────────────────────────────────
+startBtn.addEventListener("click", enterTest);
+
+document.addEventListener("keydown", e => {
+  if (!isActive) return;
+
+  switch (e.code) {
+    case "Space":
+    case "ArrowRight":
+      e.preventDefault();
+      nextMode();
+      break;
+    case "ArrowLeft":
+      e.preventDefault();
+      prevMode();
+      break;
+    case "Escape":
+      e.preventDefault();
+      exitTest();
+      break;
+  }
+});
+
+// Show overlay on mouse move
+document.addEventListener("mousemove", () => {
+  if (!isActive) return;
+  showOverlay();
+});
+
+// Also handle click on canvas to advance (useful for trackpad)
+canvas.addEventListener("click", () => {
+  if (!isActive) return;
+  nextMode();
+});
+
+// Handle fullscreen exit via browser controls (Esc handled by browser)
+document.addEventListener("fullscreenchange", () => {
+  if (isActive && !document.fullscreenElement && !document.webkitFullscreenElement) {
+    exitTest();
+  }
+});
+document.addEventListener("webkitfullscreenchange", () => {
+  if (isActive && !document.fullscreenElement && !document.webkitFullscreenElement) {
+    exitTest();
+  }
+});
+</script>
+</body>
+</html>

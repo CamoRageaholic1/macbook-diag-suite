@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Trackpad Tester – MacBook Pro</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #1a1a1a;
+    color: #fff;
+    font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    user-select: none;
+    -webkit-user-select: none;
+    overflow: hidden;
+  }
+
+  h1 {
+    font-size: 22px;
+    font-weight: 600;
+    margin-bottom: 4px;
+    transition: color 0.3s;
+  }
+
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 12px 20px;
+    flex-shrink: 0;
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .touch-count {
+    font-size: 14px;
+    color: #888;
+  }
+
+  #clearBtn {
+    background: #444;
+    color: #fff;
+    border: none;
+    padding: 6px 16px;
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  #clearBtn:hover { background: #666; }
+
+  .main-area {
+    display: flex;
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    gap: 0;
+  }
+
+  .canvas-wrap {
+    flex: 1;
+    position: relative;
+    min-width: 0;
+  }
+
+  #touchCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: #111;
+    border: 1px solid #333;
+    touch-action: none;
+  }
+
+  .gesture-overlay {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 28px;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.85);
+    background: rgba(0, 0, 0, 0.7);
+    padding: 12px 28px;
+    border-radius: 12px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s;
+    white-space: nowrap;
+  }
+  .gesture-overlay.visible {
+    opacity: 1;
+  }
+
+  .sidebar {
+    width: 280px;
+    flex-shrink: 0;
+    background: #2a2a2a;
+    border-left: 1px solid #333;
+    padding: 16px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .panel {
+    background: #222;
+    border-radius: 10px;
+    padding: 12px;
+    border: 1px solid #333;
+  }
+
+  .panel-title {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: #888;
+    margin-bottom: 10px;
+  }
+
+  .touch-info-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    font-size: 13px;
+    font-family: "SF Mono", "Menlo", monospace;
+  }
+  .touch-info-item:last-child { margin-bottom: 0; }
+
+  .touch-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .touch-coords {
+    color: #ccc;
+  }
+
+  .force-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 4px;
+  }
+
+  .force-label {
+    font-size: 11px;
+    color: #888;
+    min-width: 40px;
+  }
+
+  .force-bar-bg {
+    flex: 1;
+    height: 8px;
+    background: #333;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .force-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #2ecc71, #e67e22, #e74c3c);
+    border-radius: 4px;
+    transition: width 0.05s;
+    width: 0%;
+  }
+
+  .force-value {
+    font-size: 11px;
+    color: #aaa;
+    min-width: 36px;
+    text-align: right;
+    font-family: "SF Mono", "Menlo", monospace;
+  }
+
+  .gesture-log {
+    max-height: 180px;
+    overflow-y: auto;
+  }
+
+  .gesture-entry {
+    font-size: 12px;
+    color: #aaa;
+    padding: 3px 0;
+    border-bottom: 1px solid #2a2a2a;
+  }
+  .gesture-entry:last-child { border-bottom: none; }
+  .gesture-entry .g-icon {
+    margin-right: 6px;
+  }
+
+  .no-touches {
+    font-size: 13px;
+    color: #555;
+    text-align: center;
+    padding: 8px 0;
+  }
+
+  .mouse-indicator {
+    font-size: 11px;
+    color: #555;
+    text-align: center;
+    padding: 4px 0;
+  }
+
+  .notes {
+    color: #555;
+    font-size: 12px;
+    padding: 8px 20px 12px;
+    text-align: center;
+    line-height: 1.6;
+    flex-shrink: 0;
+  }
+  .notes b { color: #777; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Trackpad Tester</h1>
+  <div class="header-right">
+    <span class="touch-count" id="touchCount">0 active touches</span>
+    <button id="clearBtn">Clear</button>
+  </div>
+</div>
+
+<div class="main-area">
+  <div class="canvas-wrap">
+    <canvas id="touchCanvas"></canvas>
+    <div class="gesture-overlay" id="gestureOverlay"></div>
+  </div>
+  <div class="sidebar">
+    <!-- Active Touches Panel -->
+    <div class="panel">
+      <div class="panel-title">Active Touches</div>
+      <div id="touchInfoList">
+        <div class="no-touches">Touch the trackpad or click and drag</div>
+      </div>
+    </div>
+
+    <!-- Force Touch Panel -->
+    <div class="panel">
+      <div class="panel-title">Force Touch</div>
+      <div id="forcePanel">
+        <div class="force-row">
+          <span class="force-label">Force</span>
+          <div class="force-bar-bg">
+            <div class="force-bar-fill" id="forceBarFill"></div>
+          </div>
+          <span class="force-value" id="forceValue">0.00</span>
+        </div>
+        <div class="mouse-indicator" id="forceStatus">Waiting for input...</div>
+      </div>
+    </div>
+
+    <!-- Gesture Detection Panel -->
+    <div class="panel">
+      <div class="panel-title">Detected Gestures</div>
+      <div class="gesture-log" id="gestureLog">
+        <div class="no-touches">Perform gestures to detect them</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="notes">
+  <b>Force Touch</b> detection only works in <b>Safari</b>. Use multi-touch gestures on the trackpad to test pinch, rotate, and scroll.
+</div>
+
+<script>
+// ── Constants ────────────────────────────────────────────────
+const FINGER_COLORS = [
+  "#e74c3c", "#2ecc71", "#3498db", "#e67e22", "#9b59b6",
+  "#1abc9c", "#f1c40f", "#e84393", "#00cec9", "#fd79a8"
+];
+
+// ── DOM Refs ─────────────────────────────────────────────────
+const canvas = document.getElementById("touchCanvas");
+const ctx = canvas.getContext("2d");
+const touchCountEl = document.getElementById("touchCount");
+const touchInfoList = document.getElementById("touchInfoList");
+const gestureOverlay = document.getElementById("gestureOverlay");
+const gestureLog = document.getElementById("gestureLog");
+const forceBarFill = document.getElementById("forceBarFill");
+const forceValue = document.getElementById("forceValue");
+const forceStatus = document.getElementById("forceStatus");
+const clearBtn = document.getElementById("clearBtn");
+
+// ── State ────────────────────────────────────────────────────
+const touchTrails = {};       // id -> [{x, y}]
+const activeTouches = {};     // id -> {x, y, force, color}
+let mouseTrail = [];
+let isMouseDown = false;
+let mouseForce = 0;
+let gestureFirstLogged = false;
+let gestureOverlayTimer = null;
+
+// Pinch/rotate state
+let prevTouchDist = null;
+let prevTouchAngle = null;
+
+// Scroll state
+let scrollAccum = 0;
+let scrollTimer = null;
+
+// ── Canvas Sizing ────────────────────────────────────────────
+function resizeCanvas() {
+  const wrap = canvas.parentElement;
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = wrap.clientWidth * dpr;
+  canvas.height = wrap.clientHeight * dpr;
+  canvas.style.width = wrap.clientWidth + "px";
+  canvas.style.height = wrap.clientHeight + "px";
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  redraw();
+}
+window.addEventListener("resize", resizeCanvas);
+
+// ── Drawing ──────────────────────────────────────────────────
+function redraw() {
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  ctx.clearRect(0, 0, w, h);
+
+  // Draw grid
+  ctx.strokeStyle = "#222";
+  ctx.lineWidth = 0.5;
+  const gridSize = 40;
+  for (let x = gridSize; x < w; x += gridSize) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, h);
+    ctx.stroke();
+  }
+  for (let y = gridSize; y < h; y += gridSize) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(w, y);
+    ctx.stroke();
+  }
+
+  // Draw touch trails
+  for (const id in touchTrails) {
+    const trail = touchTrails[id];
+    if (trail.length < 2) continue;
+    const color = trail[0].color || FINGER_COLORS[0];
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.globalAlpha = 0.6;
+    ctx.beginPath();
+    ctx.moveTo(trail[0].x, trail[0].y);
+    for (let i = 1; i < trail.length; i++) {
+      ctx.lineTo(trail[i].x, trail[i].y);
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  // Draw mouse trail
+  if (mouseTrail.length > 1) {
+    ctx.strokeStyle = "#888";
+    ctx.lineWidth = 2;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.globalAlpha = 0.5;
+    ctx.beginPath();
+    ctx.moveTo(mouseTrail[0].x, mouseTrail[0].y);
+    for (let i = 1; i < mouseTrail.length; i++) {
+      ctx.lineTo(mouseTrail[i].x, mouseTrail[i].y);
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  // Draw active touch points
+  for (const id in activeTouches) {
+    const t = activeTouches[id];
+    const radius = 20 + (t.force || 0) * 20;
+
+    // Outer glow
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, radius + 8, 0, Math.PI * 2);
+    ctx.fillStyle = t.color + "22";
+    ctx.fill();
+
+    // Main circle
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, radius, 0, Math.PI * 2);
+    ctx.fillStyle = t.color + "88";
+    ctx.fill();
+    ctx.strokeStyle = t.color;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Center dot
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, 4, 0, Math.PI * 2);
+    ctx.fillStyle = "#fff";
+    ctx.fill();
+
+    // Finger label
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 11px -apple-system, 'Helvetica Neue', sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(parseInt(id) + 1, t.x, t.y - radius - 14);
+  }
+}
+
+// ── Touch Info Panel ─────────────────────────────────────────
+function updateTouchInfo() {
+  const ids = Object.keys(activeTouches);
+  const count = ids.length;
+  touchCountEl.textContent = count + " active touch" + (count !== 1 ? "es" : "");
+
+  if (count === 0) {
+    touchInfoList.innerHTML = '<div class="no-touches">Touch the trackpad or click and drag</div>';
+    return;
+  }
+
+  let html = "";
+  ids.forEach(id => {
+    const t = activeTouches[id];
+    const force = t.force != null ? t.force.toFixed(2) : "N/A";
+    html += `
+      <div class="touch-info-item">
+        <div class="touch-dot" style="background:${t.color}"></div>
+        <span class="touch-coords">
+          #${parseInt(id) + 1}: (${Math.round(t.x)}, ${Math.round(t.y)}) F:${force}
+        </span>
+      </div>`;
+  });
+  touchInfoList.innerHTML = html;
+}
+
+// ── Gesture Overlay ──────────────────────────────────────────
+function showGesture(text) {
+  gestureOverlay.textContent = text;
+  gestureOverlay.classList.add("visible");
+  clearTimeout(gestureOverlayTimer);
+  gestureOverlayTimer = setTimeout(() => {
+    gestureOverlay.classList.remove("visible");
+  }, 800);
+}
+
+function logGesture(icon, text) {
+  if (!gestureFirstLogged) {
+    gestureLog.innerHTML = "";
+    gestureFirstLogged = true;
+  }
+  const entry = document.createElement("div");
+  entry.className = "gesture-entry";
+  entry.innerHTML = `<span class="g-icon">${icon}</span>${text}`;
+  gestureLog.insertBefore(entry, gestureLog.firstChild);
+
+  // Cap the log
+  while (gestureLog.children.length > 50) {
+    gestureLog.removeChild(gestureLog.lastChild);
+  }
+}
+
+// ── Force Touch ──────────────────────────────────────────────
+function updateForce(force) {
+  mouseForce = force;
+  const pct = Math.min(force, 1) * 100;
+  forceBarFill.style.width = pct + "%";
+  forceValue.textContent = force.toFixed(2);
+
+  if (force > 0) {
+    forceStatus.textContent = "Force Touch active";
+    forceStatus.style.color = "#2ecc71";
+  }
+}
+
+// ── Helper: get position relative to canvas ──────────────────
+function canvasPos(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: clientX - rect.left,
+    y: clientY - rect.top
+  };
+}
+
+// ── Helper: distance between two points ──────────────────────
+function dist(a, b) {
+  return Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2);
+}
+
+// ── Helper: angle between two points ─────────────────────────
+function angle(a, b) {
+  return Math.atan2(b.y - a.y, b.x - a.x);
+}
+
+// ── Touch Events ─────────────────────────────────────────────
+canvas.addEventListener("touchstart", e => {
+  e.preventDefault();
+  for (const touch of e.changedTouches) {
+    const pos = canvasPos(touch.clientX, touch.clientY);
+    const colorIdx = touch.identifier % FINGER_COLORS.length;
+    const color = FINGER_COLORS[colorIdx];
+    activeTouches[touch.identifier] = {
+      x: pos.x,
+      y: pos.y,
+      force: touch.force || 0,
+      color: color
+    };
+    touchTrails[touch.identifier] = [{ x: pos.x, y: pos.y, color: color }];
+  }
+  prevTouchDist = null;
+  prevTouchAngle = null;
+  updateTouchInfo();
+  redraw();
+}, { passive: false });
+
+canvas.addEventListener("touchmove", e => {
+  e.preventDefault();
+  for (const touch of e.changedTouches) {
+    const pos = canvasPos(touch.clientX, touch.clientY);
+    const id = touch.identifier;
+    if (activeTouches[id]) {
+      activeTouches[id].x = pos.x;
+      activeTouches[id].y = pos.y;
+      activeTouches[id].force = touch.force || 0;
+
+      if (touch.force > 0) {
+        updateForce(touch.force);
+      }
+    }
+    if (touchTrails[id]) {
+      touchTrails[id].push({ x: pos.x, y: pos.y, color: activeTouches[id]?.color });
+    }
+  }
+
+  // Detect pinch and rotation with 2 touches
+  const ids = Object.keys(activeTouches);
+  if (ids.length === 2) {
+    const a = activeTouches[ids[0]];
+    const b = activeTouches[ids[1]];
+    const curDist = dist(a, b);
+    const curAngle = angle(a, b);
+
+    if (prevTouchDist !== null) {
+      const distDelta = curDist - prevTouchDist;
+      if (Math.abs(distDelta) > 4) {
+        const direction = distDelta > 0 ? "Out" : "In";
+        showGesture("Pinch " + direction);
+        logGesture("&#x1F50D;", `Pinch ${direction} (${distDelta > 0 ? "+" : ""}${distDelta.toFixed(1)}px)`);
+      }
+    }
+    if (prevTouchAngle !== null) {
+      let angleDelta = (curAngle - prevTouchAngle) * (180 / Math.PI);
+      // Normalize
+      if (angleDelta > 180) angleDelta -= 360;
+      if (angleDelta < -180) angleDelta += 360;
+      if (Math.abs(angleDelta) > 2) {
+        const direction = angleDelta > 0 ? "CW" : "CCW";
+        showGesture("Rotate " + direction);
+        logGesture("&#x1F504;", `Rotation ${direction} (${angleDelta.toFixed(1)}\u00B0)`);
+      }
+    }
+    prevTouchDist = curDist;
+    prevTouchAngle = curAngle;
+  }
+
+  updateTouchInfo();
+  redraw();
+}, { passive: false });
+
+canvas.addEventListener("touchend", e => {
+  e.preventDefault();
+  for (const touch of e.changedTouches) {
+    delete activeTouches[touch.identifier];
+    // Keep the trail for visual history
+  }
+  if (Object.keys(activeTouches).length < 2) {
+    prevTouchDist = null;
+    prevTouchAngle = null;
+  }
+  updateTouchInfo();
+  redraw();
+}, { passive: false });
+
+canvas.addEventListener("touchcancel", e => {
+  e.preventDefault();
+  for (const touch of e.changedTouches) {
+    delete activeTouches[touch.identifier];
+  }
+  prevTouchDist = null;
+  prevTouchAngle = null;
+  updateTouchInfo();
+  redraw();
+}, { passive: false });
+
+// ── Mouse Events (fallback) ──────────────────────────────────
+canvas.addEventListener("mousedown", e => {
+  if (e.button !== 0) return;
+  isMouseDown = true;
+  const pos = canvasPos(e.clientX, e.clientY);
+  mouseTrail.push({ x: pos.x, y: pos.y });
+  redraw();
+});
+
+canvas.addEventListener("mousemove", e => {
+  if (!isMouseDown) return;
+  const pos = canvasPos(e.clientX, e.clientY);
+  mouseTrail.push({ x: pos.x, y: pos.y });
+  redraw();
+});
+
+canvas.addEventListener("mouseup", () => {
+  isMouseDown = false;
+});
+
+canvas.addEventListener("mouseleave", () => {
+  isMouseDown = false;
+});
+
+// Prevent context menu on canvas
+canvas.addEventListener("contextmenu", e => e.preventDefault());
+
+// ── Wheel Event (scroll detection) ───────────────────────────
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  const dx = e.deltaX;
+  const dy = e.deltaY;
+
+  scrollAccum += Math.abs(dy) + Math.abs(dx);
+
+  clearTimeout(scrollTimer);
+  scrollTimer = setTimeout(() => {
+    if (scrollAccum > 10) {
+      let dir = "";
+      if (Math.abs(dy) > Math.abs(dx)) {
+        dir = dy > 0 ? "Down" : "Up";
+      } else {
+        dir = dx > 0 ? "Right" : "Left";
+      }
+      showGesture("Scroll " + dir);
+      logGesture("&#x2195;&#xFE0F;", `Two-finger Scroll ${dir}`);
+    }
+    scrollAccum = 0;
+  }, 150);
+}, { passive: false });
+
+// ── Safari Force Touch Events ────────────────────────────────
+// webkitmouseforcechanged fires on Safari when Force Touch trackpad is used
+canvas.addEventListener("webkitmouseforcechanged", e => {
+  const force = e.webkitForce || 0;
+  // webkitForce ranges from 0 to 3 on Safari; normalize to 0-1 for the bar
+  const normalizedForce = Math.min(force / 3, 1);
+  updateForce(normalizedForce);
+
+  if (force >= 2) {
+    showGesture("Force Click");
+    logGesture("&#x1F4AA;", `Force Click (force: ${force.toFixed(2)})`);
+  }
+});
+
+// Also handle webkitmouseforcewillbegin to prevent default if needed
+canvas.addEventListener("webkitmouseforcewillbegin", e => {
+  e.preventDefault();
+});
+
+// Update force status if not Safari
+if (!("webkitForce" in MouseEvent.prototype)) {
+  forceStatus.textContent = "Not available (use Safari)";
+  forceStatus.style.color = "#e74c3c";
+}
+
+// ── Clear Button ─────────────────────────────────────────────
+clearBtn.addEventListener("click", () => {
+  // Clear all trails and state
+  for (const id in touchTrails) {
+    delete touchTrails[id];
+  }
+  mouseTrail = [];
+  scrollAccum = 0;
+  mouseForce = 0;
+  forceBarFill.style.width = "0%";
+  forceValue.textContent = "0.00";
+  gestureLog.innerHTML = '<div class="no-touches">Perform gestures to detect them</div>';
+  gestureFirstLogged = false;
+
+  if ("webkitForce" in MouseEvent.prototype) {
+    forceStatus.textContent = "Waiting for input...";
+    forceStatus.style.color = "#555";
+  }
+
+  redraw();
+});
+
+// ── Init ─────────────────────────────────────────────────────
+requestAnimationFrame(() => {
+  resizeCanvas();
+});
+</script>
+</body>
+</html>

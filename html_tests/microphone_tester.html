@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Microphone Tester</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #1a1a1a;
+    color: #fff;
+    font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    padding: 30px 20px;
+  }
+
+  h1 {
+    font-size: 22px;
+    font-weight: 600;
+    margin-bottom: 20px;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 900px;
+  }
+
+  .error-message {
+    background: #3a1a1a;
+    border: 1px solid #662222;
+    border-radius: 10px;
+    padding: 16px 20px;
+    margin-bottom: 16px;
+    color: #ff6b6b;
+    font-size: 14px;
+    line-height: 1.5;
+    display: none;
+  }
+
+  .error-message strong {
+    display: block;
+    margin-bottom: 4px;
+    color: #ff8888;
+  }
+
+  .panel {
+    background: #2a2a2a;
+    border-radius: 14px;
+    padding: 16px 20px;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.5);
+    margin-bottom: 16px;
+  }
+
+  .panel-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #888;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 12px;
+  }
+
+  .viz-row {
+    display: grid;
+    grid-template-columns: 80px 1fr 1fr;
+    gap: 12px;
+    height: 220px;
+  }
+
+  .viz-panel {
+    background: #1e1e1e;
+    border-radius: 10px;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .viz-label {
+    font-size: 10px;
+    font-weight: 600;
+    color: #666;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    padding: 8px 10px 0;
+    text-align: center;
+    flex-shrink: 0;
+  }
+
+  .viz-content {
+    flex: 1;
+    position: relative;
+    min-height: 0;
+  }
+
+  .viz-content canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Level meter */
+  .meter-container {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 8px 12px 10px;
+    position: relative;
+  }
+
+  .meter-track {
+    width: 30px;
+    height: 100%;
+    background: #111;
+    border-radius: 6px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .meter-fill {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 0%;
+    border-radius: 6px;
+    transition: height 0.05s linear;
+  }
+
+  .meter-zones {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .meter-zone-red {
+    flex: 0 0 15%;
+    border-bottom: 1px solid #333;
+  }
+
+  .meter-zone-yellow {
+    flex: 0 0 25%;
+    border-bottom: 1px solid #333;
+  }
+
+  .meter-zone-green {
+    flex: 1;
+  }
+
+  .meter-db {
+    font-size: 11px;
+    color: #aaa;
+    margin-top: 6px;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+  }
+
+  .info-item {
+    background: #333;
+    border-radius: 8px;
+    padding: 10px 14px;
+  }
+
+  .info-label {
+    font-size: 11px;
+    color: #888;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    margin-bottom: 4px;
+  }
+
+  .info-value {
+    font-size: 15px;
+    font-weight: 500;
+    color: #fff;
+    word-break: break-word;
+  }
+
+  .controls-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .control-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .control-group label {
+    font-size: 12px;
+    color: #aaa;
+    white-space: nowrap;
+  }
+
+  select, button {
+    background: #444;
+    color: #fff;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  select:hover, button:hover {
+    background: #555;
+  }
+
+  select {
+    max-width: 280px;
+    min-width: 140px;
+  }
+
+  button.primary {
+    background: #2563eb;
+  }
+
+  button.primary:hover {
+    background: #3b82f6;
+  }
+
+  button.stop {
+    background: #dc2626;
+  }
+
+  button.stop:hover {
+    background: #ef4444;
+  }
+
+  .placeholder-text {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: #444;
+    font-size: 12px;
+    text-align: center;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+
+<h1>Microphone Tester</h1>
+
+<div class="container">
+  <div class="error-message" id="errorMsg"></div>
+
+  <div class="panel">
+    <div class="panel-title">Audio Visualization</div>
+    <div class="viz-row">
+      <!-- Level Meter -->
+      <div class="viz-panel">
+        <div class="viz-label">Level</div>
+        <div class="meter-container">
+          <div class="meter-track">
+            <div class="meter-zones">
+              <div class="meter-zone-red"></div>
+              <div class="meter-zone-yellow"></div>
+              <div class="meter-zone-green"></div>
+            </div>
+            <div class="meter-fill" id="meterFill"></div>
+          </div>
+          <div class="meter-db" id="meterDb">-- dB</div>
+        </div>
+      </div>
+
+      <!-- Waveform -->
+      <div class="viz-panel">
+        <div class="viz-label">Waveform</div>
+        <div class="viz-content">
+          <canvas id="waveCanvas"></canvas>
+          <div class="placeholder-text" id="wavePlaceholder">Start microphone to view waveform</div>
+        </div>
+      </div>
+
+      <!-- Frequency Spectrum -->
+      <div class="viz-panel">
+        <div class="viz-label">Frequency Spectrum</div>
+        <div class="viz-content">
+          <canvas id="freqCanvas"></canvas>
+          <div class="placeholder-text" id="freqPlaceholder">Start microphone to view spectrum</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Microphone Information</div>
+    <div class="info-grid">
+      <div class="info-item">
+        <div class="info-label">Microphone</div>
+        <div class="info-value" id="infoName">--</div>
+      </div>
+      <div class="info-item">
+        <div class="info-label">Sample Rate</div>
+        <div class="info-value" id="infoSampleRate">--</div>
+      </div>
+      <div class="info-item">
+        <div class="info-label">Peak Level</div>
+        <div class="info-value" id="infoPeak">--</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Controls</div>
+    <div class="controls-row">
+      <div class="control-group">
+        <label>Microphone:</label>
+        <select id="micSelect" disabled>
+          <option value="">No microphones found</option>
+        </select>
+      </div>
+      <button id="startBtn" class="primary">Start Microphone</button>
+      <button id="stopBtn" class="stop" style="display:none;">Stop</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const micSelect = document.getElementById('micSelect');
+  const startBtn = document.getElementById('startBtn');
+  const stopBtn = document.getElementById('stopBtn');
+  const errorMsg = document.getElementById('errorMsg');
+
+  const meterFill = document.getElementById('meterFill');
+  const meterDb = document.getElementById('meterDb');
+  const waveCanvas = document.getElementById('waveCanvas');
+  const freqCanvas = document.getElementById('freqCanvas');
+  const wavePlaceholder = document.getElementById('wavePlaceholder');
+  const freqPlaceholder = document.getElementById('freqPlaceholder');
+
+  const infoName = document.getElementById('infoName');
+  const infoSampleRate = document.getElementById('infoSampleRate');
+  const infoPeak = document.getElementById('infoPeak');
+
+  let audioCtx = null;
+  let analyser = null;
+  let sourceNode = null;
+  let currentStream = null;
+  let animFrameId = null;
+  let isRunning = false;
+
+  function showError(msg) {
+    errorMsg.innerHTML = msg;
+    errorMsg.style.display = 'block';
+  }
+
+  function hideError() {
+    errorMsg.style.display = 'none';
+  }
+
+  async function enumerateDevices() {
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const audioDevices = devices.filter(d => d.kind === 'audioinput');
+
+      micSelect.innerHTML = '';
+      if (audioDevices.length === 0) {
+        micSelect.innerHTML = '<option value="">No microphones found</option>';
+        micSelect.disabled = true;
+        return;
+      }
+
+      audioDevices.forEach((device, i) => {
+        const opt = document.createElement('option');
+        opt.value = device.deviceId;
+        opt.textContent = device.label || ('Microphone ' + (i + 1));
+        micSelect.appendChild(opt);
+      });
+
+      micSelect.disabled = false;
+    } catch (e) {
+      console.error('Failed to enumerate devices:', e);
+    }
+  }
+
+  function stopMicrophone() {
+    isRunning = false;
+
+    if (animFrameId) {
+      cancelAnimationFrame(animFrameId);
+      animFrameId = null;
+    }
+
+    if (sourceNode) {
+      sourceNode.disconnect();
+      sourceNode = null;
+    }
+
+    if (currentStream) {
+      currentStream.getTracks().forEach(t => t.stop());
+      currentStream = null;
+    }
+
+    if (audioCtx) {
+      audioCtx.close();
+      audioCtx = null;
+    }
+
+    analyser = null;
+
+    meterFill.style.height = '0%';
+    meterFill.style.background = '#22c55e';
+    meterDb.textContent = '-- dB';
+
+    infoName.textContent = '--';
+    infoSampleRate.textContent = '--';
+    infoPeak.textContent = '--';
+
+    wavePlaceholder.style.display = 'block';
+    freqPlaceholder.style.display = 'block';
+
+    // Clear canvases
+    clearCanvas(waveCanvas);
+    clearCanvas(freqCanvas);
+
+    startBtn.style.display = '';
+    stopBtn.style.display = 'none';
+  }
+
+  function clearCanvas(cvs) {
+    const ctx = cvs.getContext('2d');
+    ctx.clearRect(0, 0, cvs.width, cvs.height);
+  }
+
+  function resizeCanvas(cvs) {
+    const rect = cvs.parentElement.getBoundingClientRect();
+    cvs.width = rect.width * window.devicePixelRatio;
+    cvs.height = rect.height * window.devicePixelRatio;
+  }
+
+  async function startMicrophone(deviceId) {
+    hideError();
+    stopMicrophone();
+
+    const constraints = { audio: {} };
+    if (deviceId) {
+      constraints.audio.deviceId = { exact: deviceId };
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      currentStream = stream;
+      isRunning = true;
+
+      wavePlaceholder.style.display = 'none';
+      freqPlaceholder.style.display = 'none';
+
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      sourceNode = audioCtx.createMediaStreamSource(stream);
+
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 2048;
+      analyser.smoothingTimeConstant = 0.8;
+      sourceNode.connect(analyser);
+
+      // Update info
+      const track = stream.getAudioTracks()[0];
+      infoName.textContent = track.label || 'Unknown';
+      infoSampleRate.textContent = audioCtx.sampleRate.toLocaleString() + ' Hz';
+
+      startBtn.style.display = 'none';
+      stopBtn.style.display = '';
+
+      // Re-enumerate to get labels now that we have permission
+      enumerateDevices();
+
+      // Resize canvases
+      resizeCanvas(waveCanvas);
+      resizeCanvas(freqCanvas);
+
+      // Start render loop
+      renderLoop();
+
+    } catch (err) {
+      if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+        showError(
+          '<strong>Microphone Permission Denied</strong>' +
+          'Microphone access was denied. To use this tool:<br>' +
+          '1. Click the microphone icon in the browser address bar<br>' +
+          '2. Select "Allow" for microphone access<br>' +
+          '3. Reload this page and try again'
+        );
+      } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+        showError(
+          '<strong>No Microphone Found</strong>' +
+          'No microphone device was detected. Please connect a microphone and try again.'
+        );
+      } else if (err.name === 'NotReadableError') {
+        showError(
+          '<strong>Microphone In Use</strong>' +
+          'The microphone may be in use by another application. Close other apps using the microphone and try again.'
+        );
+      } else {
+        showError(
+          '<strong>Microphone Error</strong>' +
+          'An unexpected error occurred: ' + err.message
+        );
+      }
+    }
+  }
+
+  function renderLoop() {
+    if (!isRunning || !analyser) return;
+
+    const bufferLength = analyser.frequencyBinCount;
+    const timeDomainData = new Uint8Array(bufferLength);
+    const frequencyData = new Uint8Array(bufferLength);
+
+    analyser.getByteTimeDomainData(timeDomainData);
+    analyser.getByteFrequencyData(frequencyData);
+
+    // Calculate peak amplitude
+    let peak = 0;
+    for (let i = 0; i < timeDomainData.length; i++) {
+      const val = Math.abs(timeDomainData[i] - 128) / 128;
+      if (val > peak) peak = val;
+    }
+
+    // Convert to dB (approximate)
+    const peakDb = peak > 0 ? 20 * Math.log10(peak) : -Infinity;
+    const peakPct = Math.min(peak * 100 * 1.5, 100); // scale up for visibility
+
+    // Update level meter
+    meterFill.style.height = peakPct + '%';
+    if (peakPct > 85) {
+      meterFill.style.background = 'linear-gradient(to top, #22c55e 0%, #eab308 60%, #ef4444 85%)';
+    } else if (peakPct > 50) {
+      meterFill.style.background = 'linear-gradient(to top, #22c55e 0%, #eab308 80%)';
+    } else {
+      meterFill.style.background = '#22c55e';
+    }
+
+    // Update dB display
+    if (peakDb > -100) {
+      meterDb.textContent = Math.round(peakDb) + ' dB';
+      infoPeak.textContent = Math.round(peakDb) + ' dB';
+    } else {
+      meterDb.textContent = '-\u221E dB';
+      infoPeak.textContent = '-\u221E dB';
+    }
+
+    // Draw waveform
+    drawWaveform(timeDomainData, bufferLength);
+
+    // Draw frequency spectrum
+    drawSpectrum(frequencyData, bufferLength);
+
+    animFrameId = requestAnimationFrame(renderLoop);
+  }
+
+  function drawWaveform(data, bufferLength) {
+    const cvs = waveCanvas;
+    const ctx = cvs.getContext('2d');
+    const w = cvs.width;
+    const h = cvs.height;
+
+    ctx.clearRect(0, 0, w, h);
+
+    // Draw center line
+    ctx.strokeStyle = '#333';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, h / 2);
+    ctx.lineTo(w, h / 2);
+    ctx.stroke();
+
+    // Draw waveform
+    ctx.strokeStyle = '#22c55e';
+    ctx.lineWidth = 2 * window.devicePixelRatio;
+    ctx.beginPath();
+
+    const sliceWidth = w / bufferLength;
+    let x = 0;
+
+    for (let i = 0; i < bufferLength; i++) {
+      const v = data[i] / 128.0;
+      const y = (v * h) / 2;
+
+      if (i === 0) {
+        ctx.moveTo(x, y);
+      } else {
+        ctx.lineTo(x, y);
+      }
+
+      x += sliceWidth;
+    }
+
+    ctx.stroke();
+  }
+
+  function drawSpectrum(data, bufferLength) {
+    const cvs = freqCanvas;
+    const ctx = cvs.getContext('2d');
+    const w = cvs.width;
+    const h = cvs.height;
+
+    ctx.clearRect(0, 0, w, h);
+
+    // Only draw a subset of bars for visual clarity
+    const barCount = Math.min(128, bufferLength);
+    const barWidth = w / barCount;
+    const step = Math.floor(bufferLength / barCount);
+
+    for (let i = 0; i < barCount; i++) {
+      const value = data[i * step];
+      const pct = value / 255;
+      const barHeight = pct * h;
+
+      // Color gradient: green -> yellow -> red based on height
+      let r, g, b;
+      if (pct < 0.5) {
+        r = Math.round(pct * 2 * 234);
+        g = 197;
+        b = 30;
+      } else {
+        r = 239;
+        g = Math.round((1 - (pct - 0.5) * 2) * 197);
+        b = 30;
+      }
+
+      ctx.fillStyle = 'rgb(' + r + ',' + g + ',' + b + ')';
+      ctx.fillRect(i * barWidth, h - barHeight, barWidth - 1, barHeight);
+    }
+  }
+
+  // Event listeners
+  startBtn.addEventListener('click', function() {
+    const selectedId = micSelect.value;
+    startMicrophone(selectedId || undefined);
+  });
+
+  stopBtn.addEventListener('click', stopMicrophone);
+
+  micSelect.addEventListener('change', function() {
+    if (isRunning) {
+      startMicrophone(this.value);
+    }
+  });
+
+  // Handle window resize
+  window.addEventListener('resize', function() {
+    if (isRunning) {
+      resizeCanvas(waveCanvas);
+      resizeCanvas(freqCanvas);
+    }
+  });
+
+  // Listen for device changes
+  if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+    navigator.mediaDevices.addEventListener('devicechange', enumerateDevices);
+  }
+
+  // Initial enumeration
+  enumerateDevices();
+})();
+</script>
+</body>
+</html>
